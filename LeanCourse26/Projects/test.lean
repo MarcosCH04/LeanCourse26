@@ -62,3 +62,53 @@ def toyInv (G : Type*) [CommGroup G] : G ≃* G where
   left_inv := inv_inv
   right_inv := inv_inv
   map_mul' x y := by simp [mul_comm]
+
+variable (R G : Type*) [Ring R] [Group G]
+
+#check Derivation
+
+
+structure Derivation' (R : Type*) (G : Type*) [Ring R] [Group G]
+  extends MonoidAlgebra R G →ₗ[R] MonoidAlgebra R G where
+    skew_Leibniz (g₁ g₂ : G) : toLinearMap (MonoidAlgebra.single g₁ 1 * MonoidAlgebra.single g₂ 1) = toLinearMap (MonoidAlgebra.single g₁ 1) + MonoidAlgebra.single g₁ 1 * toLinearMap (MonoidAlgebra.single g₂ 1)
+
+variable (R : Type*) (G : Type*) [Ring R] [Group G]
+
+#check map_one
+
+
+example (D : Derivation' R G) : ∀ n : ℕ, D.toLinearMap n = 0 := by
+  -- Take n out equivalently get D(n) = D(1)
+  intro n
+  rw [←mul_one n]
+  push_cast
+  rw [← nsmul_eq_mul, LinearMap.map_smul_of_tower]
+  apply smul_eq_zero_of_right
+
+  -- Show through 1*1=1 that D(1)=0
+  have h1 : D.toLinearMap 1 = 2 * D.toLinearMap 1 := by
+    nth_rw 1 [←mul_one 1]
+    nth_rw 1 2 [MonoidAlgebra.one_def]
+    rw [D.skew_Leibniz 1 1]
+    simp [←MonoidAlgebra.one_def]
+    rw [two_mul]
+  have h2 : D.toLinearMap 1 - D.toLinearMap 1 = 2 * D.toLinearMap 1 - D.toLinearMap 1 := by
+    exact sub_left_inj.mpr h1
+  simp at h2
+  rw [two_mul, add_sub_assoc, sub_self, add_zero] at h2
+  exact Eq.symm h2
+
+
+
+example {R : Type} [Ring R] {n m a: R} : 2 * n - n  = n := by
+
+
+
+example : (1 : MonoidAlgebra R G) = MonoidAlgebra.single (1 : G) (1 : R) :=
+  MonoidAlgebra.one_def
+
+example : MonoidAlgebra.of R G (1 : G) = (1 : MonoidAlgebra R G) :=
+  map_one (MonoidAlgebra.of R G)
+
+example : (1 : MonoidAlgebra R G) = MonoidAlgebra.of R G (1 : G):= by
+  exact map_one (MonoidAlgebra.of R G)

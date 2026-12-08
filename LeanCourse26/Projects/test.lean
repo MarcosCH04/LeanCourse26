@@ -6,7 +6,7 @@ public section
 
 #click_suggestions
 
--- structure Tiesze1 where
+-- structure Tietze1 where
 --   X : Type
 --   Y : Type
 --   R : Set (FreeGroup X)
@@ -16,7 +16,9 @@ public section
 --   s_in_Y : s ∈ S
 --   R_eq_S_insert_s : R = S ∪ {s}
 
-structure Tiesze1 where
+universe u
+
+structure Tietze1 where
   X : Type
   R : Set (FreeGroup X)
   S : Set (FreeGroup X)
@@ -26,7 +28,7 @@ structure Tiesze1 where
 
 #check PresentedGroup
 
-def Tiesze1' {α : Type*} {X: Set α} (R S : Set (FreeGroup X)) (s : FreeGroup X) {t : Set (FreeGroup X)} (s_in_NR : s ∈ Subgroup.normalClosure R) (S_eq_Rus : S = R ∪ {s}):=
+def Tietze1' {α : Type*} {X: Set α} (R S : Set (FreeGroup X)) (s : FreeGroup X) {t : Set (FreeGroup X)} (s_in_NR : s ∈ Subgroup.normalClosure R) (S_eq_Rus : S = R ∪ {s}):=
   have hst : S.MapsTo (MonoidHom.id (FreeGroup X)) (Subgroup.normalClosure R) := by
     unfold Set.MapsTo
     intro x hx
@@ -37,11 +39,11 @@ def Tiesze1' {α : Type*} {X: Set α} (R S : Set (FreeGroup X)) (s : FreeGroup X
   PresentedGroup.map (MonoidHom.id (FreeGroup X)) hst
 
 
-#check Tiesze1'
+#check Tietze1'
 
 #check PresentedGroup.map (MonoidHom.id (FreeGroup X))
 
-def Tiesze1'' {α : Type*} {X: Set α} (R : Set (FreeGroup X)) (s : FreeGroup X) (hs : s ∈ Subgroup.normalClosure R) : (PresentedGroup (R ∪ {s})) ≃* (PresentedGroup R) := by
+def Tietze1'' {α : Type*} {X: Set α} (R : Set (FreeGroup X)) (s : FreeGroup X) (hs : s ∈ Subgroup.normalClosure R) : (PresentedGroup (R ∪ {s})) ≃* (PresentedGroup R) := by
   apply QuotientGroup.quotientMulEquivOfEq
   apply le_antisymm
   · apply Subgroup.normalClosure_le_normal
@@ -50,11 +52,37 @@ def Tiesze1'' {α : Type*} {X: Set α} (R : Set (FreeGroup X)) (s : FreeGroup X)
     · exact hs
   · exact Subgroup.normalClosure_mono Set.subset_union_left
 
-def Tiesze2'' {α : Type*} {X: Set α} (R : Set (FreeGroup X)) (y : α) (ξ : FreeGroup X) : (PresentedGroup (R ∪ {y * ξ⁻¹})) ≃* (PresentedGroup R) := by
+def Tietze2'' {α : Type*} {X: Set α} (R : Set (FreeGroup X)) (y : α) (ξ : FreeGroup X) : (PresentedGroup (R ∪ {y * ξ⁻¹})) ≃* (PresentedGroup R) := by
 
 
 #check QuotientGroup.coe_mk'
 
+inductive Tietzeseq :
+    ℕ → ∀ {α β : Type u}, Set (FreeGroup α) → Set (FreeGroup β) → Prop where
+ | refl {α : Type u} (P : Set (FreeGroup α)) :
+      Tietzeseq 0 P P
+  | T1' {n : ℕ} {α β : Type u} {P R : Set (FreeGroup α)} {Q : Set (FreeGroup β)}
+      (h : Tietze1' P R) (rest : Tietzeseq n R Q) :
+      Tietzeseq (n + 1) P Q
+  | T1'' {n : ℕ} {α β : Type u} {P R : Set (FreeGroup α)} {Q : Set (FreeGroup β)}
+      (h : Tietze1'' P R) (rest : Tietzeseq n R Q) :
+      Tietzeseq (n + 1) P Q
+  | T2' {n : ℕ} {α γ β : Type u} [Finite γ]
+      {P : Set (FreeGroup α)} {R : Set (FreeGroup γ)} {Q : Set (FreeGroup β)}
+      (h : Tietze2' P R) (rest : Tietzeseq n R Q) :
+      Tietzeseq (n + 1) P Q
+  | T2'' {n : ℕ} {α γ β : Type u} [Finite γ]
+      {P : Set (FreeGroup α)} {R : Set (FreeGroup γ)} {Q : Set (FreeGroup β)}
+      (h : Tietze2'' P R) (rest : Tietzeseq n R Q) :
+      Tietzeseq (n + 1) P Q
+
+--  | step1 : ∀ {R S : Set (FreeGroup α)} {s : FreeGroup α} (s_in_NR : s ∈ Subgroup.normalClosure R) (S_eq_Rus : S = R ∪ {s}), Tietzeseq α (PresentedGroup R) (PresentedGroup S)
+--  | step2 : ∀ {R S : Set (FreeGroup α)} {y : α} {ξ : FreeGroup α}, Tietzeseq α (PresentedGroup R) (PresentedGroup (R ∪ {y * ξ⁻¹}))
+--  | symm : ∀ {R S : Set (FreeGroup α)}, Tietzeseq α (PresentedGroup R) (PresentedGroup S) → Tietzeseq α (PresentedGroup S) (PresentedGroup R)
+--  | trans : ∀ {R S T : Set (FreeGroup α)}, Tietzeseq α (PresentedGroup R) (PresentedGroup S) → Tietzeseq α (PresentedGroup S) (PresentedGroup T) → Tietzeseq α (PresentedGroup R) (PresentedGroup T)
+
+theorem TietzeTransformation (P, Q: PresentedGroup): Nonempty (P.toGroup ≃* Q.toGroup)↔ ∃ N: Tietzeseq ℕ P Q := by
+  sorry
 
 def toyInv (G : Type*) [CommGroup G] : G ≃* G where
   toFun x := x⁻¹

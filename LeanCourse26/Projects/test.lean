@@ -56,6 +56,9 @@ def Tietze2'' {α : Type*} {X: Set α} (R : Set (FreeGroup X)) (y : α) (ξ : Fr
 
 
 #check QuotientGroup.coe_mk'
+variable {x y : Prop}
+#check And.intro
+
 
 inductive Tietzeseq :
     ℕ → ∀ {α β : Type u}, Set (FreeGroup α) → Set (FreeGroup β) → Prop where
@@ -81,8 +84,10 @@ inductive Tietzeseq :
 --  | symm : ∀ {R S : Set (FreeGroup α)}, Tietzeseq α (PresentedGroup R) (PresentedGroup S) → Tietzeseq α (PresentedGroup S) (PresentedGroup R)
 --  | trans : ∀ {R S T : Set (FreeGroup α)}, Tietzeseq α (PresentedGroup R) (PresentedGroup S) → Tietzeseq α (PresentedGroup S) (PresentedGroup T) → Tietzeseq α (PresentedGroup R) (PresentedGroup T)
 
-theorem TietzeTransformation (P, Q: PresentedGroup): Nonempty (P.toGroup ≃* Q.toGroup)↔ ∃ N: Tietzeseq ℕ P Q := by
+theorem TietzeTransformation {α} (P Q: PresentedGroup): Nonempty (P.toGroup ≃* Q.toGroup)↔ ∃ N, Tietzeseq ℕ P Q := by
   sorry
+
+#check Group.IsFinitelyPresented
 
 def toyInv (G : Type*) [CommGroup G] : G ≃* G where
   toFun x := x⁻¹
@@ -94,19 +99,27 @@ def toyInv (G : Type*) [CommGroup G] : G ≃* G where
 variable (R G : Type*) [Ring R] [Group G]
 
 #check Derivation
+#check Pi.single
+-- Tests on ifelse and δᵢⱼ constructions
+def f (i : ℕ) : ℕ → ℕ := fun n : ℕ ↦ if n = i then 0 else 1
+
+def g : ℕ → ℕ := fun n ↦ n
+
+variable (R G : Type) [CommRing R] [Group G]
 
 
-structure Derivation' (R : Type*) (G : Type*) [Ring R] [Group G]
+
+structure Derivation' (R G : Type*) [Ring R] [Group G]
   extends MonoidAlgebra R G →ₗ[R] MonoidAlgebra R G where
-    skew_Leibniz (g₁ g₂ : G) : toLinearMap (MonoidAlgebra.single g₁ 1 * MonoidAlgebra.single g₂ 1) = toLinearMap (MonoidAlgebra.single g₁ 1) + MonoidAlgebra.single g₁ 1 * toLinearMap (MonoidAlgebra.single g₂ 1)
-
-variable (R : Type*) (G : Type*) [Ring R] [Group G]
+    skew_Leibniz (g₁ g₂ : G) : toLinearMap (MonoidAlgebra.single g₁ 1 * MonoidAlgebra.single g₂ 1)
+      = toLinearMap (MonoidAlgebra.single g₁ 1) +
+        MonoidAlgebra.single g₁ 1 * toLinearMap (MonoidAlgebra.single g₂ 1)
 
 #check map_one
 
 
 example (D : Derivation' R G) : ∀ n : ℕ, D.toLinearMap n = 0 := by
-  -- Take n out equivalently get D(n) = D(1)
+  -- For D(n)=0 it suffices D(1)=0
   intro n
   rw [←mul_one n]
   push_cast
@@ -126,12 +139,6 @@ example (D : Derivation' R G) : ∀ n : ℕ, D.toLinearMap n = 0 := by
   rw [two_mul, add_sub_assoc, sub_self, add_zero] at h2
   exact Eq.symm h2
 
-
-
-example {R : Type} [Ring R] {n m a: R} : 2 * n - n  = n := by
-
-
-
 example : (1 : MonoidAlgebra R G) = MonoidAlgebra.single (1 : G) (1 : R) :=
   MonoidAlgebra.one_def
 
@@ -140,3 +147,38 @@ example : MonoidAlgebra.of R G (1 : G) = (1 : MonoidAlgebra R G) :=
 
 example : (1 : MonoidAlgebra R G) = MonoidAlgebra.of R G (1 : G):= by
   exact map_one (MonoidAlgebra.of R G)
+
+
+-- -- Checking that we can define them : we need noncomputable
+-- -- for skewleibniz! MonoidAlgebra is not computable
+-- variable {X : Type}
+-- noncomputable
+-- def FreeGroupDerivative : Derivation' R (FreeGroup X) where
+--   toFun g := 0
+--   map_add' := by intro _ _ ; exact Eq.symm (AddZeroClass.zero_add 0)
+--   map_smul' := by intro _ m ; (expose_names; exact Eq.symm (smul_zero ((RingHom.id R) m_1)))
+--   skew_Leibniz := by intro g1 g2 ; simp
+
+-- def AG {} [PresentedGroup ]
+#check PresentedGroup
+#check Abelianization
+#check Module.FinitePresentation
+#check Set.matrix
+#check Derivation'
+
+
+open Classical -- We need to define depending on xᵢ = xⱼ. This is in general noncomputable
+def FreeGroupDerivative (X : Type*) : Derivation' R (FreeGroup X) where
+  toFun := MonoidAlgebra.lift R (MonoidAlgebra R (FreeGroup X)) (FreeGroup X)
+     -- Need to define δᵢⱼ: FreeGroup X → R[FreeGroup X]
+  map_add' := sorry
+  map_smul' := sorry
+  skew_Leibniz := sorry
+
+
+variable (f : G →* MonoidAlgebra R G)
+-- Have to ask R commutative!
+#check MonoidAlgebra.lift R (MonoidAlgebra R G) G f
+variable (X : Type)
+#check FreeGroup.lift (fun (x : FreeGroup X) => (x : FreeGroup X))
+#check MonoidHom.mk'

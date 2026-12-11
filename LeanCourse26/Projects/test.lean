@@ -109,7 +109,7 @@ variable (R G : Type) [CommRing R] [Group G]
 
 
 
-structure Derivation' (R G : Type*) [Ring R] [Group G]
+structure Derivation' (R G : Type*) [CommRing R] [Group G]
   extends MonoidAlgebra R G →ₗ[R] MonoidAlgebra R G where
     skew_Leibniz (g₁ g₂ : G) : toLinearMap (MonoidAlgebra.single g₁ 1 * MonoidAlgebra.single g₂ 1)
       = toLinearMap (MonoidAlgebra.single g₁ 1) +
@@ -160,14 +160,55 @@ example : (1 : MonoidAlgebra R G) = MonoidAlgebra.of R G (1 : G):= by
 --   skew_Leibniz := by intro g1 g2 ; simp
 
 -- def AG {} [PresentedGroup ]
+
+
+open Classical
+open MonoidAlgebra
+noncomputable def FoxGeneratorMap {X R : Type*} [CommRing R] (x : X) :
+    X → MonoidAlgebra R (FreeGroup X) := Pi.single x 1
+
+noncomputable def FoxWordDeriv {X R : Type*} [CommRing R] (x : X) :
+    List (X × Bool) → MonoidAlgebra R (FreeGroup X)
+  | [] => 0
+  | (y, true) :: w =>
+      FoxGeneratorMap x y +
+      single (FreeGroup.of y) 1 * FoxWordDeriv x w
+  | (y, false) :: w =>
+      -single (FreeGroup.of y)⁻¹ 1 * FoxGeneratorMap x y +
+      single (FreeGroup.of y)⁻¹ 1 * FoxWordDeriv x w
+
+noncomputable def FoxGeneratorMap' {X R : Type*} [CommRing R] (x : X) (g : FreeGroup X) :
+    MonoidAlgebra R (FreeGroup X) :=
+  FoxWordDeriv x g.toWord
+
+
+noncomputable def PartialFoxDeriv {X R : Type*} [CommRing R] (x : X) :
+    Derivation' R (FreeGroup X) where
+  toLinearMap :=
+    { toFun := fun f => Finsupp.linearCombination R (FoxGeneratorMap' x) f.coeff
+      map_add' := fun f₁ f₂ => by simp
+      map_smul' := fun r f => by simp }
+  skew_Leibniz g₁ g₂ := sorry -- simp
+
+noncomputable def AlexanderMatrix {n m : ℕ} {R : Type*} [CommRing R] (α : Type) (rels : Set (FreeGroup α))
+  [Fintype α] [Finite rels] (hres' : Fintype rels) (hα : Fintype.card α = n)
+  : Matrix (Fin n) (Fin m) (MonoidAlgebra R (Abelianization (PresentedGroup (rels))))  :=
+ (fun i j ↦ Abelianization (ρ (PartialFoxDeriv (BiyAlphan i) BiyRelsm j)))
+
+#check Coe
 #check PresentedGroup
 #check Abelianization
 #check Module.FinitePresentation
 #check Set.matrix
 #check Derivation'
+variable (α : Type)
+
+variable (n : ℕ)
+#check Fin n
+#check Determinant
 
 
-open Classical -- We need to define depending on xᵢ = xⱼ. This is in general noncomputable
+
 def FreeGroupDerivative (X : Type*) : Derivation' R (FreeGroup X) where
   toFun := MonoidAlgebra.lift R (MonoidAlgebra R (FreeGroup X)) (FreeGroup X)
      -- Need to define δᵢⱼ: FreeGroup X → R[FreeGroup X]
@@ -176,9 +217,14 @@ def FreeGroupDerivative (X : Type*) : Derivation' R (FreeGroup X) where
   skew_Leibniz := sorry
 
 
+
+
 variable (f : G →* MonoidAlgebra R G)
 -- Have to ask R commutative!
 #check MonoidAlgebra.lift R (MonoidAlgebra R G) G f
 variable (X : Type)
 #check FreeGroup.lift (fun (x : FreeGroup X) => (x : FreeGroup X))
 #check MonoidHom.mk'
+
+#check Group.IsFinitelyPresented
+#check PresentedGroup

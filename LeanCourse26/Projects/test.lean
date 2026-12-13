@@ -125,7 +125,8 @@ open MonoidAlgebra Classical FreeGroup
 noncomputable def elementmap {X R : Type*} [CommRing R] (x : X): X → MonoidAlgebra R (FreeGroup X) :=
   Pi.single x (single (of x) 1)
 
--- Checking Pi works as expected
+-- TODO : Maybe easier to just consider Pi.single_eq_same
+-- Sanity check on Pi
 example (n : ℕ): (elementmap n : ℕ → MonoidAlgebra ℤ (FreeGroup ℕ)) n = single (of n) 1 := by
   simp only [elementmap, Pi.single_eq_same]
 example (n m : ℕ) (hneq : n ≠ m): (elementmap n : ℕ → MonoidAlgebra ℤ (FreeGroup ℕ)) m = 0 := by
@@ -153,6 +154,7 @@ noncomputable def foxderivative {X R : Type*} [CommRing R] (x : X) :
       map_smul' := fun r f => by simp }
   skew_Leibniz g₁ g₂:= by
     sorry --simp is useful!
+
 -- Apparently Lean does not get the toFun until we prove it fully. Provisional replacement:
 noncomputable def foxderivative_lin {X R : Type*} [CommRing R] (x : X) : R[FreeGroup X] →ₗ[R] R[FreeGroup X] :=
   { toFun := fun f => Finsupp.linearCombination R (freegroupmap x) f.coeff

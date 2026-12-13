@@ -69,35 +69,52 @@ end algebra_under
 
 section Derivation_stuff
 
--- TODO : Compare against Derivation struc
+-- Compare against Derivation struc
+-- Technically it is the skew-derivation with σ = 0. Skew-derivations mentioned but not implemented.
 structure Derivation' (R G : Type*) [CommRing R] [Group G]
   extends MonoidAlgebra R G →ₗ[R] MonoidAlgebra R G where
     skew_Leibniz (g₁ g₂ : G) : toLinearMap (MonoidAlgebra.single g₁ 1 * MonoidAlgebra.single g₂ 1)
       = toLinearMap (MonoidAlgebra.single g₁ 1) +
         MonoidAlgebra.single g₁ 1 * toLinearMap (MonoidAlgebra.single g₂ 1)
 
+-- Some interesting lemmas (basically showing it is a 0-derivation)
+-- This seems like a useful lemma to have? Semirings have 1, so it would always apply.
+lemma single_one_mul_eq_one_smul {R G : Type} [Semiring R] [Group G] (f : MonoidAlgebra R G) :
+    MonoidAlgebra.single 1 1 * f = 1 • f := by
+  ext
+  simp only [MonoidAlgebra.coeff_single_mul_apply, inv_one, one_mul, one_smul]
 
-example {R G : Type} [CommRing R] [Group G](D : Derivation' R G) :
-    ∀ n : ℕ, D.toLinearMap n = 0 := by
-  -- For D(n)=0 it suffices D(1)=0
-  intro n
-  rw [←mul_one n]
-  push_cast
-  rw [← nsmul_eq_mul, LinearMap.map_smul_of_tower]
+-- Is this not in Mathlib? weird
+lemma two_mul_self_eq_self_iff_self_eq_zero {R : Type} [Ring R] {r : R} : 2 * r = r ↔ r = 0 := by
+  constructor
+  ·intro h
+   rwa [two_mul, add_eq_right] at h
+  ·intro h
+   rw [h, mul_zero]
+
+lemma Derivation'_zero {R G : Type} [CommRing R] [Group G] (D : Derivation' R G) (r : R):
+    D.toLinearMap (MonoidAlgebra.single 1 r) = 0 := by
+  -- For D(r)=0 it suffices D(1)=0 by linearity
+  rw [←mul_one r, ← MonoidAlgebra.smul_single', LinearMap.map_smul]
   apply smul_eq_zero_of_right
+  have : D.toLinearMap (MonoidAlgebra.single 1 1) = 2 * D.toLinearMap (MonoidAlgebra.single 1 1) := by
+    -- We apply Leibniz on 1 = 1 * 1 to the lhs.
+    nth_rw 1 [←mul_one (1 : G), ← mul_one (1 : R), ← MonoidAlgebra.single_mul_single, D.skew_Leibniz]
+    -- Simplify and obtain 2 * x = 0 => x = 0.
+    nth_rw 1 [single_one_mul_eq_one_smul, one_smul, ← two_mul]
+  apply two_mul_self_eq_self_iff_self_eq_zero.mp
+  exact this.symm
 
-  -- Show through 1*1=1 that D(1)=0
-  have h1 : D.toLinearMap 1 = 2 * D.toLinearMap 1 := by
-    nth_rw 1 [←mul_one 1]
-    nth_rw 1 2 [MonoidAlgebra.one_def]
-    rw [D.skew_Leibniz 1 1]
-    simp [←MonoidAlgebra.one_def]
-    rw [two_mul]
-  have h2 : D.toLinearMap 1 - D.toLinearMap 1 = 2 * D.toLinearMap 1 - D.toLinearMap 1 := by
-    exact sub_left_inj.mpr h1
-  simp at h2
-  rw [two_mul, add_sub_assoc, sub_self, add_zero] at h2
-  exact Eq.symm h2
+lemma Derivation'_inv {R G : Type} [CommRing R] [Group G] (D : Derivation' R G) :
+    ∀ g : G, D.toLinearMap (MonoidAlgebra.of R G (g⁻¹)) = - MonoidAlgebra.of R G (g⁻¹) * D.toLinearMap (MonoidAlgebra.of R G g) := by
+  intro g
+  -- Use Derivation'_zero over 1 = g⁻¹ * g
+  have : 0 = D.toLinearMap (MonoidAlgebra.of R G (g⁻¹)) + MonoidAlgebra.of R G (g⁻¹) * D.toLinearMap (MonoidAlgebra.of R G g) := by
+    rw [← Derivation'_zero D 1, ← mul_inv_cancel g⁻¹, inv_inv, ← mul_one (1:R),
+    ← MonoidAlgebra.single_mul_single, D.skew_Leibniz, MonoidAlgebra.of_apply, MonoidAlgebra.of_apply]
+  rw [← zero_add (-(MonoidAlgebra.of R G) g⁻¹ * D.toLinearMap ((MonoidAlgebra.of R G) g)), this]
+  simp only [MonoidAlgebra.of_apply, neg_mul, add_neg_cancel_right]
+
 
 -- TODO : Extend and add rest of props
 end Derivation_stuff
@@ -158,14 +175,26 @@ example (R : Type) [CommRing R] (α : Type) (rels : Set (FreeGroup α)) : R[Pres
 -- TODO : Simpler notation
 
 
+-- Sanity check : if we get a free group, empty matrix.
 example : AlexanderMatrix 2 0 ℤ (Fin 2) (∅ : Set (FreeGroup (Fin 2)))
-  (Equiv.trans finZeroEquiv (Equiv.Set.empty (FreeGroup (Fin 2))).symm) (by rfl) = Matrix (Fin 2) (Fin 0) (ℤ[Abelianization (PresentedGroup (∅ : Set (FreeGroup (Fin 2))))]) :=
--- Type issues. Ups.
+  (Equiv.trans finZeroEquiv (Equiv.Set.empty (FreeGroup (Fin 2))).symm) (by rfl) = 0 := by apply Subsingleton.eq_zero
+
+-- Sanity check : 2 generators with a simple relator give the expected (1 0) matrix.
+noncomputable def testMatrix : Matrix (Fin 2) (Fin 1) (ℤ[Abelianization (PresentedGroup ({FreeGroup.of (0 : Fin 2)}))]) := (fun i _ => if i = 0 then 1 else 0)
 
 example : AlexanderMatrix 2 1 ℤ (Fin 2) ({FreeGroup.of 0} : Set (FreeGroup (Fin 2)))
-  (by apply Equiv.ofUnique) (by rfl) = Matrix (Fin 2) (Fin 1) (ℤ[Abelianization (PresentedGroup ({FreeGroup.of 0}))])) := sorry
+  (by apply Equiv.ofUnique) (by rfl) = testMatrix := by
+  ext i j
+  simp [AlexanderMatrix, testMatrix, foxderivative_lin, freegroupmap, listmap, elementmap]
+  fin_cases i
+  · simp
+    congr
+    rw [PresentedGroup.one_of_mem]
+    · rfl
+    · rfl
+  · simp
 
-example : Fin 1 ≃ ({FreeGroup.of 0} : Set (FreeGroup (Fin 2))) := by apply Equiv.ofUnique
+
 
 
 end maps_slowly

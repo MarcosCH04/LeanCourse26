@@ -192,8 +192,7 @@ example : AlexanderMatrix 2 1 ℤ (Fin 2) ({FreeGroup.of 0} : Set (FreeGroup (Fi
   · simp
     congr
     rw [PresentedGroup.one_of_mem]
-    · rfl
-    · rfl
+    <;> rfl
   · simp
 
 

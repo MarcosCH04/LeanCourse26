@@ -37,6 +37,7 @@ def Tietze2'' {α : Type*} {X: Set α} (R : Set (FreeGroup X)) (y : α) (ξ : Fr
 
 #check QuotientGroup.coe_mk'
 
+-- TODO : Tietzeseq and Tietzethm cleanup
 
 inductive Tietzeseq :
     ℕ → ∀ {α β : Type u}, Set (FreeGroup α) → Set (FreeGroup β) → Prop where
@@ -78,13 +79,14 @@ structure Derivation' (R G : Type*) [CommRing R] [Group G]
         MonoidAlgebra.single g₁ 1 * toLinearMap (MonoidAlgebra.single g₂ 1)
 
 -- Some interesting lemmas (basically showing it is a 0-derivation)
--- This seems like a useful lemma to have? Semirings have 1, so it would always apply.
+-- TOASK : This seems like a useful lemma to have? Semirings have 1, so it would always apply.
+-- TOASK : Maybe we could add @[simp]? Depends on how simp-dependant we want to be.
 lemma single_one_mul_eq_one_smul {R G : Type} [Semiring R] [Group G] (f : MonoidAlgebra R G) :
     MonoidAlgebra.single 1 1 * f = 1 • f := by
   ext
   simp only [MonoidAlgebra.coeff_single_mul_apply, inv_one, one_mul, one_smul]
 
--- Is this not in Mathlib? weird
+-- TOASK : Is this not in Mathlib? weird
 lemma two_mul_self_eq_self_iff_self_eq_zero {R : Type} [Ring R] {r : R} : 2 * r = r ↔ r = 0 := by
   constructor
   ·intro h
@@ -97,9 +99,11 @@ lemma Derivation'_zero {R G : Type} [CommRing R] [Group G] (D : Derivation' R G)
   -- For D(r)=0 it suffices D(1)=0 by linearity
   rw [←mul_one r, ← MonoidAlgebra.smul_single', LinearMap.map_smul]
   apply smul_eq_zero_of_right
-  have : D.toLinearMap (MonoidAlgebra.single 1 1) = 2 * D.toLinearMap (MonoidAlgebra.single 1 1) := by
+  have : D.toLinearMap (MonoidAlgebra.single 1 1) =
+         2 * D.toLinearMap (MonoidAlgebra.single 1 1) := by
     -- We apply Leibniz on 1 = 1 * 1 to the lhs.
-    nth_rw 1 [←mul_one (1 : G), ← mul_one (1 : R), ← MonoidAlgebra.single_mul_single, D.skew_Leibniz]
+    nth_rw 1 [←mul_one (1 : G), ← mul_one (1 : R), ← MonoidAlgebra.single_mul_single,
+              D.skew_Leibniz]
     -- Simplify and obtain 2 * x = 0 => x = 0.
     nth_rw 1 [single_one_mul_eq_one_smul, one_smul, ← two_mul]
   apply two_mul_self_eq_self_iff_self_eq_zero.mp
@@ -115,13 +119,15 @@ lemma Derivation'_inv {R G : Type} [CommRing R] [Group G] (D : Derivation' R G) 
   rw [← zero_add (-(MonoidAlgebra.of R G) g⁻¹ * D.toLinearMap ((MonoidAlgebra.of R G) g)), this]
   simp only [MonoidAlgebra.of_apply, neg_mul, add_neg_cancel_right]
 
-
 -- TODO : Extend and add rest of props
 end Derivation_stuff
 
 section maps_slowly
 open MonoidAlgebra Classical FreeGroup
 
+-- We want to define foxderivative, therefore R[FreeGroup X] →ₗ[R] R[FreeGroup X].
+
+-- We can define from just X → R[FreeGroup X] as a Kronecker delta.
 noncomputable def elementmap {X R : Type*} [CommRing R] (x : X): X → MonoidAlgebra R (FreeGroup X) :=
   Pi.single x (single (of x) 1)
 
@@ -132,20 +138,22 @@ example (n : ℕ): (elementmap n : ℕ → MonoidAlgebra ℤ (FreeGroup ℕ)) n 
 example (n m : ℕ) (hneq : n ≠ m): (elementmap n : ℕ → MonoidAlgebra ℤ (FreeGroup ℕ)) m = 0 := by
   simp only [elementmap, ne_eq, hneq, not_false_eq_true, Pi.single_eq_of_ne']
 
--- Since
+-- To extend it to R[FreeGroup X], first extend to lists, since FreeGroup = Lists/Reduction.
 noncomputable def listmap {X R : Type*} [CommRing R] (x : X) :
-    List (X × Bool) → MonoidAlgebra R (FreeGroup X)
-  | [] => 0 -- Could prove that it makes sense: ∂1 = ∂(1·1) = 2∂1 => ∂1 = 0
+    List (X × Bool) → R[FreeGroup X]
+  | [] => 0 -- TODO : Could prove that it makes sense: ∂(1:G) = ∂(1·1) = 2∂1 => ∂1 = 0
   | (y, true) :: w => -- By skew
       elementmap x y +
       single (FreeGroup.of y) 1 * listmap x w
-  | (y, false) :: w => -- Maybe useful to prove identity ∂x⁻¹ = -x⁻¹∂x
+  | (y, false) :: w => -- TODO : Maybe useful to prove identity ∂x⁻¹ = -x⁻¹∂x
       -single (FreeGroup.of y)⁻¹ 1 * elementmap x y +
       single (FreeGroup.of y)⁻¹ 1 * listmap x w
 
 noncomputable def freegroupmap {X R : Type*} [CommRing R] (x : X) :
-    FreeGroup X → MonoidAlgebra R (FreeGroup X) := fun f => listmap x f.toWord
+    FreeGroup X → R[FreeGroup X] := fun f => listmap x f.toWord
 
+
+-- Now we may extend from FreeGroup X to the MonoidAlgebra
 noncomputable def foxderivative {X R : Type*} [CommRing R] (x : X) :
     Derivation' R (FreeGroup X) where
   toLinearMap :=
@@ -154,6 +162,7 @@ noncomputable def foxderivative {X R : Type*} [CommRing R] (x : X) :
       map_smul' := fun r f => by simp }
   skew_Leibniz g₁ g₂:= by
     sorry --simp is useful!
+    -- TODO : Prove this, so that we can replace foxderivative_lin
 
 -- Apparently Lean does not get the toFun until we prove it fully. Provisional replacement:
 noncomputable def foxderivative_lin {X R : Type*} [CommRing R] (x : X) : R[FreeGroup X] →ₗ[R] R[FreeGroup X] :=
@@ -161,27 +170,28 @@ noncomputable def foxderivative_lin {X R : Type*} [CommRing R] (x : X) : R[FreeG
     map_add' := by simp
     map_smul' := by simp}
 
--- Maybe consider making some implicit again? Harder to type examples though.
+-- TOASK : Maybe consider making some implicit again? Harder to type examples though.
+-- With this, we may define de Alexander matrix.
 noncomputable def AlexanderMatrix (n m : ℕ) (R : Type) [CommRing R] (α : Type) (rels : Set (FreeGroup α))
   (hrels : Fin m ≃ rels) (hα : Fin n ≃ α)
   : Matrix (Fin n) (Fin m) (R[(Abelianization (PresentedGroup (rels)))])  :=
- -- Still uses foxderivative_lin
- (fun i j => lift R R[Abelianization (PresentedGroup rels)] (FreeGroup α) -- Define over generators
+ -- TODO : Still uses foxderivative_lin!
+ (fun i j => lift R R[Abelianization (PresentedGroup rels)] (FreeGroup α) -- Passing to right type
   (MonoidHom.comp (MonoidAlgebra.of R (Abelianization (PresentedGroup rels)))
                   (MonoidHom.comp Abelianization.of (PresentedGroup.mk (rels))))
-  (foxderivative_lin (hα i) (single (hrels j) 1)))
+  (foxderivative_lin (hα i) (single (hrels j) 1))) -- Defining from xᵢ, rⱼ.
 
 
 -- Sanity check : notation is equivalent
 example (R : Type) [CommRing R] (α : Type) (rels : Set (FreeGroup α)) : R[PresentedGroup rels] = MonoidAlgebra R (PresentedGroup rels) := by rfl
 -- TODO : Simpler notation
 
-
 -- Sanity check : if we get a free group, empty matrix.
 example : AlexanderMatrix 2 0 ℤ (Fin 2) (∅ : Set (FreeGroup (Fin 2)))
   (Equiv.trans finZeroEquiv (Equiv.Set.empty (FreeGroup (Fin 2))).symm) (by rfl) = 0 := by apply Subsingleton.eq_zero
 
--- Sanity check : 2 generators with a simple relator give the expected (1 0) matrix.
+-- Sanity check : 2 generators with a simple relator (i.e. one generator alone)
+-- give the expected (1 0) matrix.
 noncomputable def testMatrix : Matrix (Fin 2) (Fin 1) (ℤ[Abelianization (PresentedGroup ({FreeGroup.of (0 : Fin 2)}))]) := (fun i _ => if i = 0 then 1 else 0)
 
 example : AlexanderMatrix 2 1 ℤ (Fin 2) ({FreeGroup.of 0} : Set (FreeGroup (Fin 2)))
@@ -194,8 +204,5 @@ example : AlexanderMatrix 2 1 ℤ (Fin 2) ({FreeGroup.of 0} : Set (FreeGroup (Fi
     rw [PresentedGroup.one_of_mem]
     <;> rfl
   · simp
-
-
-
 
 end maps_slowly

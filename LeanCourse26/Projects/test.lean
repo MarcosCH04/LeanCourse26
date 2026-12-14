@@ -78,7 +78,7 @@ structure Derivation' (R G : Type*) [CommRing R] [Group G]
       = toLinearMap (MonoidAlgebra.single g₁ 1) +
         MonoidAlgebra.single g₁ 1 * toLinearMap (MonoidAlgebra.single g₂ 1)
 
--- Some interesting lemmas (basically showing it is a 0-derivation)
+-- Some interesting lemmas (basically showing it is a 1-derivation)
 -- TOASK : This seems like a useful lemma to have? Semirings have 1, so it would always apply.
 -- TOASK : Maybe we could add @[simp]? Depends on how simp-dependant we want to be.
 lemma single_one_mul_eq_one_smul {R G : Type} [Semiring R] [Group G] (f : MonoidAlgebra R G) :

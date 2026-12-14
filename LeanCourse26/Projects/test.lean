@@ -71,7 +71,7 @@ end algebra_under
 section Derivation_stuff
 
 -- Compare against Derivation struc
--- Technically it is the skew-derivation with σ = 0. Skew-derivations mentioned but not implemented.
+-- Technically it is the skew-derivation with σ = 1. Skew-derivations mentioned but not implemented.
 structure Derivation' (R G : Type*) [CommRing R] [Group G]
   extends MonoidAlgebra R G →ₗ[R] MonoidAlgebra R G where
     skew_Leibniz (g₁ g₂ : G) : toLinearMap (MonoidAlgebra.single g₁ 1 * MonoidAlgebra.single g₂ 1)

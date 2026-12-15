@@ -174,7 +174,7 @@ noncomputable def foxderivative_lin {X R : Type*} [CommRing R] (x : X) : R[FreeG
 -- With this, we may define de Alexander matrix.
 noncomputable def AlexanderMatrix (n m : ℕ) (R : Type) [CommRing R] (α : Type) (rels : Set (FreeGroup α))
   (hrels : Fin m ≃ rels) (hα : Fin n ≃ α)
-  : Matrix (Fin n) (Fin m) (R[(Abelianization (PresentedGroup (rels)))])  :=
+  : Matrix (Fin n) (Fin m) (R[Abelianization (PresentedGroup (rels))])  :=
  -- TODO : Still uses foxderivative_lin!
  (fun i j => lift R R[Abelianization (PresentedGroup rels)] (FreeGroup α) -- Passing to right type
   (MonoidHom.comp (MonoidAlgebra.of R (Abelianization (PresentedGroup rels)))
@@ -206,3 +206,136 @@ example : AlexanderMatrix 2 1 ℤ (Fin 2) ({FreeGroup.of 0} : Set (FreeGroup (Fi
   · simp
 
 end maps_slowly
+-- variable {R α : Type} [Ring R] (rels : Set (FreeGroup α))
+-- #check MonoidHom.comp (MonoidAlgebra.of R (Abelianization (PresentedGroup rels))) Abelianization.of
+
+section well_defined
+open MonoidAlgebra
+-- Now we want to check that AlexanderMatrix presents the same modules with equivalent presentations
+-- Maybe α and β as subsets?
+theorem AlexanderMatrixWellDefinedness {n₁ n₂ n₃ n₄ : ℕ}
+(α β G R : Type) [CommRing R] [Group G] (rels₁ : Set (FreeGroup α)) (rels₂ : Set (FreeGroup β))
+(hα : Fin n₁ ≃ α) (hβ : Fin n₂ ≃ β) (hrels₁ : Fin n₃ ≃ rels₁) (hrels₂ : Fin n₄ ≃ rels₂)
+(p₁ : α → G) (p₂ : β → G)
+(h : PresentedGroup rels₁ ≃* PresentedGroup rels₂)
+: (AlexanderMatrix n₁ n₃ R α (rels₁) hrels₁ hα).map ((MonoidHom.comp (MonoidAlgebra.of R (Abelianization (PresentedGroup rels₂))) Abelianization.of).comp h.toMonoidHom) =
+AlexanderMatrix n₂ n₄ R β rels₂ hrels₂ hβ:= sorry
+-- TODO : Continue the definition once we have the inductive definition to check the induction.
+-- There are some issues with placing α and β in the same type. Maybe a Fin approach like below?
+
+-- variable {n₁ n₂ n₃ n₄ : ℕ} (α β G R : Type) [CommRing R] [Group G] (rels₁ : Set (FreeGroup α)) (rels₂ : Set (FreeGroup β)) (hα : Fin n₁ ≃ α) (hβ : Fin n₂ ≃ β) (hrels₁ : Fin n₃ ≃ rels₁) (hrels₂ : Fin n₄ ≃ rels₂) (p₁ : α → G) (p₂ : β → G) (h : PresentedGroup rels₁ ≃* PresentedGroup rels₂)
+-- #check AlexanderMatrix n₁ n₃ R α (rels₁) hrels₁ hα
+-- #check h.mapMatrix
+-- #check ((MonoidHom.comp (MonoidAlgebra.of R (Abelianization (PresentedGroup rels₂))) Abelianization.of).comp h.toMonoidHom)
+-- #check ((MonoidHom.comp (MonoidAlgebra.of R (Abelianization (PresentedGroup rels₂))) Abelianization.of).comp h.toMonoidHom)
+-- #check MonoidAlgebra.lift R R[Abelianization (PresentedGroup rels₂)] (PresentedGroup rels₁)
+
+-- First movement: adding/removing a trivial relator induces same quotient!
+-- Simplification : take Fin n as type as it is finite.
+def Tietze1  {n : ℕ} (rels : Set (FreeGroup (Fin n))) (s : FreeGroup (Fin n)) (hs : s ∈ Subgroup.normalClosure rels) : PresentedGroup rels ≃* PresentedGroup (rels ∪ {s}) := by
+  apply QuotientGroup.quotientMulEquivOfEq
+  apply le_antisymm
+  · apply Subgroup.normalClosure_mono
+    exact Set.subset_union_left
+  · rw [Subgroup.normalClosure_union, sup_le_iff]
+    refine ⟨by rfl, ?_⟩
+    rw [← Subgroup.normalClosure_subset_iff, Set.singleton_subset_iff]
+    norm_cast
+
+
+-- Second movement : adding/removing a trivial generator (if it is trivial, there is a relator too)
+-- First test
+-- def Tietze2 {n m : ℕ} (relsₙ : Set (FreeGroup (Fin n))) (relsₘ : Set (FreeGroup (Fin m)))
+--   {hlt : n < m} (hε : ∃ (y : Fin m), n ≤ y ∧ ∃ (ε : FreeGroup (Fin n)), FreeGroup.of (y) * FreeGroup.map (fun (i : Fin n) => i.castLT (by exact lt_of_lt_of_le i.isLt (le_of_lt hlt))) ε⁻¹ ∈ relsₘ) :
+--   PresentedGroup relsₙ ≃* PresentedGroup relsₘ := by
+--   unfold PresentedGroup
+--   sorry
+
+-- I think this looks better.
+-- Simplification : assume m big enough, and y always will be taken as n (for each movement).
+def Tietze2' {n m : ℕ} (rels : Set (FreeGroup (Fin n)))
+  {hlt : n < m} (ε : FreeGroup (Fin n)) :
+  PresentedGroup rels ≃* PresentedGroup ({FreeGroup.of (Fin.ofNat (n + 1) n ) * FreeGroup.map (fun (i : Fin n) => i.castLT (by exact lt_of_lt_of_le i.isLt (by simp))) ε⁻¹}) := by
+  simp
+  unfold PresentedGroup
+  -- TODO : should be induced by inclusion.
+  sorry
+
+/- TODO : Complete the construction. Issue: we need a list with the added/removed
+generators/relators. Is Prop enough ? I would like to pack the equivalences too.
+But what type does that even have? Maybe I could define such a type inductively too? Like
+Tietze ([Move 1 with r₁, Move 1 with r₂, Move 2 with yε])
+-/
+def TietzeSeq {n m : Type*} {rels : Set (FreeGroup (Fin n))} : ℕ → Type
+  | 0 => PresentedGroup rels ≃* PresentedGroup rels
+  | k + 1 => TietzeSeq k
+
+
+#check Group.IsFinitelyPresented
+
+-- inductive Tietzeseq :
+--     ℕ → ∀ {α β : Type u}, Set (FreeGroup α) → Set (FreeGroup β) → Prop where
+--  | refl {α : Type u} (P : Set (FreeGroup α)) :
+--       Tietzeseq 0 P P
+--   | T1' {n : ℕ} {α β : Type u} {P R : Set (FreeGroup α)} {Q : Set (FreeGroup β)}
+--       (h : Tietze1' P R) (rest : Tietzeseq n R Q) :
+--       Tietzeseq (n + 1) P Q
+--   | T1'' {n : ℕ} {α β : Type u} {P R : Set (FreeGroup α)} {Q : Set (FreeGroup β)}
+--       (h : Tietze1'' P R) (rest : Tietzeseq n R Q) :
+--       Tietzeseq (n + 1) P Q
+--   | T2' {n : ℕ} {α γ β : Type u} [Finite γ]
+--       {P : Set (FreeGroup α)} {R : Set (FreeGroup γ)} {Q : Set (FreeGroup β)}
+--       (h : Tietze2' P R) (rest : Tietzeseq n R Q) :
+--       Tietzeseq (n + 1) P Q
+--   | T2'' {n : ℕ} {α γ β : Type u} [Finite γ]
+--       {P : Set (FreeGroup α)} {R : Set (FreeGroup γ)} {Q : Set (FreeGroup β)}
+--       (h : Tietze2'' P R) (rest : Tietzeseq n R Q) :
+--       Tietzeseq (n + 1) P Q
+
+-- TODO : Continue Tietze theorem (current test: need inductive type)
+theorem TestTietzeInduction {n₁ n₂ n₃ n₄ : ℕ}
+(α β G R : Type) [CommRing R] [Group G] (rels₁ : Set (FreeGroup α)) (rels₂ : Set (FreeGroup β))
+(hα : Fin n₁ ≃ α) (hβ : Fin n₂ ≃ β) (hrels₁ : Fin n₃ ≃ rels₁) (hrels₂ : Fin n₄ ≃ rels₂) :
+    PresentedGroup rels₁ ≃* PresentedGroup rels₂ → True := by
+
+  intro hiso_FPG
+
+  sorry
+
+
+end well_defined
+/-
+-- TODO : Check if we can simplify API for FreeGroup G = G
+noncomputable def listid {G : Type*} [Group G] :
+    List (G × Bool) → G
+  | [] => (1 : G)
+  | (y, true) :: w => y * listid w
+  | (y, false) :: w => y⁻¹ * listid w
+
+open Classical
+noncomputable def freeid {G : Type*} [Group G] : FreeGroup G →* G := { toFun f := listid f.toWord
+                                                                       map_one' := by simp [listid]
+                                                                       map_mul' := by simp_rw [FreeGroup.toWord_mul]
+
+                                                                                                                   }
+
+-- Huh, can't really express that "w can be seen as .of itself"
+-- TOASK : What is this error of left_inv / right_inv?
+example {G : Type*} [Group G] : FreeGroup G ≃* G := { toFun w := FreeGroup.lift (fun g => g) w
+                                                      invFun g := FreeGroup.of g
+                                                      map_mul' := by simp
+                                                      left_inv := by unfold Function.LeftInverse ; intro w ; simp ; sorry
+                                                      right_inv := by unfold Function.RightInverse Function.LeftInverse ; intro g ; simp }
+
+
+
+variable {G H : Type} [Group G] [Group H] (f : G →* H)
+#check QuotientGroup.quotientKerEquivRange f
+
+
+#check Module.FinitePresentation
+#check Module.Presentation
+#check PresentedGroup
+#check LinearMap.toMatrix
+#check LinearMap.ker
+-/

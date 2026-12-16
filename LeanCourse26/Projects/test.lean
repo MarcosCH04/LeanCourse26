@@ -232,7 +232,8 @@ AlexanderMatrix n₂ n₄ R β rels₂ hrels₂ hβ:= sorry
 
 -- First movement: adding/removing a trivial relator induces same quotient!
 -- Simplification : take Fin n as type as it is finite.
-def Tietze1  {n : ℕ} (rels : Set (FreeGroup (Fin n))) (s : FreeGroup (Fin n)) (hs : s ∈ Subgroup.normalClosure rels) : PresentedGroup rels ≃* PresentedGroup (rels ∪ {s}) := by
+
+def EquivTietze1  {n : ℕ} (rels : Set (FreeGroup (Fin n))) (s : FreeGroup (Fin n)) (hs : s ∈ Subgroup.normalClosure rels) : PresentedGroup rels ≃* PresentedGroup (rels ∪ {s}) := by
   apply QuotientGroup.quotientMulEquivOfEq
   apply le_antisymm
   · apply Subgroup.normalClosure_mono
@@ -241,6 +242,15 @@ def Tietze1  {n : ℕ} (rels : Set (FreeGroup (Fin n))) (s : FreeGroup (Fin n)) 
     refine ⟨by rfl, ?_⟩
     rw [← Subgroup.normalClosure_subset_iff, Set.singleton_subset_iff]
     norm_cast
+
+def EquivTietze1'  {n : ℕ} (rels : Set (FreeGroup (Fin n))) (s : FreeGroup (Fin n)) (hsrels : s ∈ rels) (hs : s ∈ Subgroup.normalClosure (rels \ {s})) : PresentedGroup rels ≃* PresentedGroup (rels \ {s}) := by
+  refine MulEquiv.trans ?_ (EquivTietze1 (rels \ {s}) s hs).symm
+  have : rels = (rels \ {s}) ∪ {s} := by simp only [Set.union_singleton, hsrels,
+    Set.insert_sdiff_self_of_mem]
+  exact MulEquiv.cast this
+
+variable {n : ℕ} (rels : Set (FreeGroup (Fin n))) (s : FreeGroup (Fin n))
+#check (s , true)
 
 
 -- Second movement : adding/removing a trivial generator (if it is trivial, there is a relator too)
@@ -252,45 +262,38 @@ def Tietze1  {n : ℕ} (rels : Set (FreeGroup (Fin n))) (s : FreeGroup (Fin n)) 
 --   sorry
 
 -- I think this looks better.
--- Simplification : assume m big enough, and y always will be taken as n (for each movement).
-def Tietze2' {n m : ℕ} (rels : Set (FreeGroup (Fin n)))
-  {hlt : n < m} (ε : FreeGroup (Fin n)) :
-  PresentedGroup rels ≃* PresentedGroup ({FreeGroup.of (Fin.ofNat (n + 1) n ) * FreeGroup.map (fun (i : Fin n) => i.castLT (by exact lt_of_lt_of_le i.isLt (by simp))) ε⁻¹}) := by
-  simp
-  unfold PresentedGroup
+-- Simplification : assume y always will be taken as n (for each movement).
+def EquivTietze2 {n : ℕ} (rels : Set (FreeGroup (Fin n))) (ε : FreeGroup (Fin n)) :
+  PresentedGroup rels ≃* PresentedGroup ({FreeGroup.of (Fin.ofNat (n + 1) n ) * FreeGroup.map (fun (i : Fin n) => i.castLT (by exact lt_of_lt_of_le i.isLt (by simp))) ε⁻¹}) :=
   -- TODO : should be induced by inclusion.
-  sorry
+  { toFun := PresentedGroup.toGroup (by intro r hrrels ; )
+    invFun := _
+    map_mul' := _
+    left_inv := _
+    right_inv := _
+    }
+
+variable {α β : Type} (rels : Set (FreeGroup (Fin α))) (rels' : Set (FreeGroup (Fin β))) (f : FreeGroup α →* FreeGroup β)
 
 /- TODO : Complete the construction. Issue: we need a list with the added/removed
 generators/relators. Is Prop enough ? I would like to pack the equivalences too.
 But what type does that even have? Maybe I could define such a type inductively too? Like
 Tietze ([Move 1 with r₁, Move 1 with r₂, Move 2 with yε])
 -/
-def TietzeSeq {n m : Type*} {rels : Set (FreeGroup (Fin n))} : ℕ → Type
-  | 0 => PresentedGroup rels ≃* PresentedGroup rels
-  | k + 1 => TietzeSeq k
 
 
 #check Group.IsFinitelyPresented
 
--- inductive Tietzeseq :
---     ℕ → ∀ {α β : Type u}, Set (FreeGroup α) → Set (FreeGroup β) → Prop where
---  | refl {α : Type u} (P : Set (FreeGroup α)) :
---       Tietzeseq 0 P P
---   | T1' {n : ℕ} {α β : Type u} {P R : Set (FreeGroup α)} {Q : Set (FreeGroup β)}
---       (h : Tietze1' P R) (rest : Tietzeseq n R Q) :
---       Tietzeseq (n + 1) P Q
---   | T1'' {n : ℕ} {α β : Type u} {P R : Set (FreeGroup α)} {Q : Set (FreeGroup β)}
---       (h : Tietze1'' P R) (rest : Tietzeseq n R Q) :
---       Tietzeseq (n + 1) P Q
---   | T2' {n : ℕ} {α γ β : Type u} [Finite γ]
---       {P : Set (FreeGroup α)} {R : Set (FreeGroup γ)} {Q : Set (FreeGroup β)}
---       (h : Tietze2' P R) (rest : Tietzeseq n R Q) :
---       Tietzeseq (n + 1) P Q
---   | T2'' {n : ℕ} {α γ β : Type u} [Finite γ]
---       {P : Set (FreeGroup α)} {R : Set (FreeGroup γ)} {Q : Set (FreeGroup β)}
---       (h : Tietze2'' P R) (rest : Tietzeseq n R Q) :
---       Tietzeseq (n + 1) P Q
+
+-- Maybe as a tree??
+#check BinaryTree
+
+def numNodes : BinaryTree Type → ℕ
+  | BinaryTree.nil => 0
+  | BinaryTree.node _ a b => a.numNodes + b.numNodes + 1
+
+def
+
 
 -- TODO : Continue Tietze theorem (current test: need inductive type)
 theorem TestTietzeInduction {n₁ n₂ n₃ n₄ : ℕ}
